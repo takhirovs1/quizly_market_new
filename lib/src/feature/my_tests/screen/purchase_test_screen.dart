@@ -26,11 +26,19 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
   Widget build(BuildContext context) {
     final isMobile = context.x.isMobile || context.x.isTablet;
 
+    // For a free test the screen is a one-tap "add & start" flow, not a
+    // purchase — so avoid titling the page "Sotib olish" (Buy).
+    final titleDetail = context.select<MyTestCubit, DemoTestDetail?>((c) => c.state.demoTestDetail);
+    final isFreeTest = titleDetail != null && (titleDetail.price ?? 0) == 0;
+    final appBarTitle = !isFreeTest
+        ? context.x.l10n.buy
+        : ((titleDetail.name?.isNotEmpty ?? false) ? titleDetail.name! : context.x.l10n.free);
+
     return Scaffold(
       backgroundColor: context.x.colors.scaffoldBackground,
       appBar: QuizAppBar(
         telegramWebAppSafeAreaInsetTop: context.telegramWebApp.safeAreaInset.top.toDouble(),
-        title: context.x.l10n.buy,
+        title: appBarTitle,
       ),
       body: BlocListener<MyTestCubit, MyTestState>(
         listenWhen: (previous, current) =>
@@ -96,6 +104,7 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
                     : null,
               );
 
+              final isFree = (detail.price ?? 0) == 0;
               final questions = detail.questions ?? [];
               final content = _buildContent(
                 context,
@@ -103,6 +112,7 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
                 testModel: testModel,
                 questions: questions,
                 languageCode: languageCode,
+                isFree: isFree,
               );
 
               return LayoutBuilder(
@@ -145,39 +155,41 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
                                             ),
                                             const SizedBox(height: 20),
                                           ],
-                                          Text(
-                                            context.x.l10n.paymentType,
-                                            style: context.x.textStyle.sfW500s16.copyWith(fontSize: 18),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          ValueListenableBuilder(
-                                            valueListenable: selectedPayment,
-                                            builder: (context, payment, child) => PaymentCard(
-                                              imagePadding: payment.id != 0
-                                                  ? const EdgeInsets.symmetric(horizontal: 5, vertical: 16.5)
-                                                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 8.5),
-                                              hasShadow: true,
-                                              title: payment.title,
-                                              titleWidget: (payment.id == 0 && state.walletStatus.isLoading)
-                                                  ? Shimmer.fromColors(
-                                                      baseColor: context.x.colors.indicatorBackground,
-                                                      highlightColor: context.x.colors.scaffoldBackground,
-                                                      child: const ShimmerBox(width: 80, height: 18, radius: 4),
-                                                    )
-                                                  : null,
-                                              subtitle: payment.subtitle,
-                                              image: Image.asset(
-                                                payment.icon,
-                                                package: 'ui',
-                                                width: payment.type == .card ? 32 : 54,
-                                              ),
-                                              onTap: onSwitchPaymentPressed,
-                                              action: IconButton(
-                                                onPressed: onSwitchPaymentPressed,
-                                                icon: const Icon(Icons.unfold_more),
+                                          if (!isFree) ...[
+                                            Text(
+                                              context.x.l10n.paymentType,
+                                              style: context.x.textStyle.sfW500s16.copyWith(fontSize: 18),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            ValueListenableBuilder(
+                                              valueListenable: selectedPayment,
+                                              builder: (context, payment, child) => PaymentCard(
+                                                imagePadding: payment.id != 0
+                                                    ? const EdgeInsets.symmetric(horizontal: 5, vertical: 16.5)
+                                                    : const EdgeInsets.symmetric(horizontal: 16, vertical: 8.5),
+                                                hasShadow: true,
+                                                title: payment.title,
+                                                titleWidget: (payment.id == 0 && state.walletStatus.isLoading)
+                                                    ? Shimmer.fromColors(
+                                                        baseColor: context.x.colors.indicatorBackground,
+                                                        highlightColor: context.x.colors.scaffoldBackground,
+                                                        child: const ShimmerBox(width: 80, height: 18, radius: 4),
+                                                      )
+                                                    : null,
+                                                subtitle: payment.subtitle,
+                                                image: Image.asset(
+                                                  payment.icon,
+                                                  package: 'ui',
+                                                  width: payment.type == .card ? 32 : 54,
+                                                ),
+                                                onTap: onSwitchPaymentPressed,
+                                                action: IconButton(
+                                                  onPressed: onSwitchPaymentPressed,
+                                                  icon: const Icon(Icons.unfold_more),
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -205,7 +217,8 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
             return const SizedBox.shrink();
           }
 
-          final priceText = detail.price == 0 || detail.price == null ? context.x.l10n.free : detail.price!.formatUzs;
+          final isFree = detail.price == 0 || detail.price == null;
+          final priceText = isFree ? context.x.l10n.free : detail.price!.formatUzs;
 
           if (isMobile) {
             return ColoredBox(
@@ -251,8 +264,8 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
                           Expanded(
                             child: CustomButton(
                               borderRadius: 10,
-                              onTap: onBuyPressed,
-                              title: context.x.l10n.buy,
+                              onTap: isFree ? onAddFreePressed : onBuyPressed,
+                              title: isFree ? context.x.l10n.startTestButton : context.x.l10n.buy,
                               isLoading: state.purchaseStatus.isLoading,
                             ),
                           ),
@@ -301,8 +314,8 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
                           Expanded(
                             child: CustomButton(
                               borderRadius: 12,
-                              onTap: onBuyPressed,
-                              title: context.x.l10n.buy,
+                              onTap: isFree ? onAddFreePressed : onBuyPressed,
+                              title: isFree ? context.x.l10n.startTestButton : context.x.l10n.buy,
                               isLoading: state.purchaseStatus.isLoading,
                             ),
                           ),
@@ -325,6 +338,7 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
     required TestModel testModel,
     required List<DemoQuestion> questions,
     required String languageCode,
+    required bool isFree,
   }) => [
     const SizedBox(height: 16),
     Padding(
@@ -334,35 +348,38 @@ class _PurchaseTestScreenState extends PurchaseTestScreenState {
     if (questions.isNotEmpty)
       QuestionsCarousel(questions: questions, languageCode: languageCode, currentPage: currentTest),
     const SizedBox(height: 20),
-    Padding(
-      padding: const .symmetric(horizontal: 16),
-      child: Text(context.x.l10n.paymentType, style: context.x.textStyle.sfW500s16.copyWith(fontSize: 18)),
-    ),
-    const SizedBox(height: 8),
-    Padding(
-      padding: const .symmetric(horizontal: 16),
-      child: ValueListenableBuilder(
-        valueListenable: selectedPayment,
-        builder: (context, payment, child) => PaymentCard(
-          imagePadding: payment.id != 0
-              ? const EdgeInsets.symmetric(horizontal: 5, vertical: 16.5)
-              : const EdgeInsets.symmetric(horizontal: 16, vertical: 8.5),
-          hasShadow: true,
-          title: payment.title,
-          titleWidget: (payment.id == 0 && state.walletStatus.isLoading)
-              ? Shimmer.fromColors(
-                  baseColor: context.x.colors.indicatorBackground,
-                  highlightColor: context.x.colors.scaffoldBackground,
-                  child: const ShimmerBox(width: 80, height: 18, radius: 4),
-                )
-              : null,
-          subtitle: payment.subtitle,
-          image: Image.asset(payment.icon, package: 'ui', width: payment.type == .card ? 32 : 54),
-          onTap: onSwitchPaymentPressed,
-          action: IconButton(onPressed: onSwitchPaymentPressed, icon: const Icon(Icons.unfold_more)),
+    // Free tests are claimed in one tap — no payment method to choose.
+    if (!isFree) ...[
+      Padding(
+        padding: const .symmetric(horizontal: 16),
+        child: Text(context.x.l10n.paymentType, style: context.x.textStyle.sfW500s16.copyWith(fontSize: 18)),
+      ),
+      const SizedBox(height: 8),
+      Padding(
+        padding: const .symmetric(horizontal: 16),
+        child: ValueListenableBuilder(
+          valueListenable: selectedPayment,
+          builder: (context, payment, child) => PaymentCard(
+            imagePadding: payment.id != 0
+                ? const EdgeInsets.symmetric(horizontal: 5, vertical: 16.5)
+                : const EdgeInsets.symmetric(horizontal: 16, vertical: 8.5),
+            hasShadow: true,
+            title: payment.title,
+            titleWidget: (payment.id == 0 && state.walletStatus.isLoading)
+                ? Shimmer.fromColors(
+                    baseColor: context.x.colors.indicatorBackground,
+                    highlightColor: context.x.colors.scaffoldBackground,
+                    child: const ShimmerBox(width: 80, height: 18, radius: 4),
+                  )
+                : null,
+            subtitle: payment.subtitle,
+            image: Image.asset(payment.icon, package: 'ui', width: payment.type == .card ? 32 : 54),
+            onTap: onSwitchPaymentPressed,
+            action: IconButton(onPressed: onSwitchPaymentPressed, icon: const Icon(Icons.unfold_more)),
+          ),
         ),
       ),
-    ),
+    ],
     const SizedBox(height: 24),
   ];
 }

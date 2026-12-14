@@ -187,6 +187,14 @@ abstract class PurchaseTestScreenState extends State<PurchaseTestScreen> {
     }
   }
 
+  /// Claims a free test (price == 0) for the user. Uses the same
+  /// purchase endpoint — for a free test it costs nothing (0 so'm) and
+  /// simply adds the test to the user's collection, then enters it.
+  Future<void> onAddFreePressed() async {
+    context.telegramWebApp.hapticImpact(.light);
+    myTestCubit.purchaseTest(widget.testId);
+  }
+
   void onPressLike() {
     context.telegramWebApp.hapticImpact(.light);
     myTestCubit.toggleLike(widget.testId);
@@ -224,6 +232,21 @@ abstract class PurchaseTestScreenState extends State<PurchaseTestScreen> {
 
     if (_lastPurchaseStatus != state.purchaseStatus) {
       _lastPurchaseStatus = state.purchaseStatus;
+
+      // A free test was just claimed: skip the "purchased" dialog and drop the
+      // user straight into the test, which now lives in their collection.
+      final detail = state.demoTestDetail;
+      final isFree = detail != null && (detail.price ?? 0) == 0;
+      if (state.purchaseStatus.isSuccess && isFree) {
+        context.octopus.setState(
+          (s) => s
+            ..clear()
+            ..add(OctopusNode(name: Routes.home.name, arguments: const {}, children: const []))
+            ..add(OctopusNode(name: Routes.testMode.name, arguments: {'id': widget.testId}, children: const [])),
+        );
+        return;
+      }
+
       if (state.purchaseStatus.isSuccess || state.purchaseStatus.isError) {
         final isError = state.purchaseStatus.isError;
         showDialog<void>(
